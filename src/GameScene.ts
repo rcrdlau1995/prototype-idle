@@ -274,6 +274,7 @@ export class GameScene extends Phaser.Scene {
     this.iconButton(W - 192, 122, 'icon-hero', 'Personagem (C)', () => this.openOnly(this.characterScreen));
     this.iconButton(W - 244, 122, 'icon-chest', 'Inventário (I)', () => this.openOnly(this.inventoryScreen));
     this.iconButton(W - 296, 122, 'icon-map', 'Mapa (M)', () => this.openOnly(this.mapScreen));
+    this.iconButton(W - 348, 122, 'icon-home', 'Laboratório', () => this.backToLab());
 
     this.spawnMonster();
     this.refreshHud();
@@ -281,6 +282,14 @@ export class GameScene extends Phaser.Scene {
       this.registry.set('recovered', false);
       this.banner('Recuperado de um erro', '#a5f3fc');
     }
+  }
+
+  /** Salva a jornada e volta pro laboratório (menu principal). */
+  private backToLab() {
+    writeSave(this.snapshot());
+    this.setSpeed(1);
+    this.cameras.main.fadeOut(250, 0, 0, 0);
+    this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('lab'));
   }
 
   /** Se algo der erro: salva, e recarrega a cena na mesma fase (o save guarda a fase). */

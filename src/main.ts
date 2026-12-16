@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { GameScene } from './GameScene';
+import { BootScene } from './BootScene';
+import { LabScene } from './LabScene';
 import { SpriteGallery } from './art';
 
 const gallery = location.hash === '#sprites';
@@ -15,7 +17,8 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  scene: gallery ? [SpriteGallery] : [GameScene],
+  // boot (tela de início) → lab (menu principal) → game (jornada)
+  scene: gallery ? [SpriteGallery] : [BootScene, LabScene, GameScene],
 });
 
 // acesso pelo console do navegador (debug): window.__game
@@ -42,6 +45,6 @@ setInterval(() => {
     console.warn('[Dragon Idle] o jogo parou; reiniciando o loop');
     game.loop.stop();
     game.loop.start(game.step.bind(game));
-    (game.scene.getScene('game') as GameScene).recover('loop parado');
+    if (game.scene.isActive('game')) (game.scene.getScene('game') as GameScene).recover('loop parado');
   }
 }, 1000);
