@@ -1,8 +1,7 @@
 import Phaser from 'phaser';
 import { FONT, H, W } from './ui';
 import { sfx, setSfxEnabled, unlockAudio } from './audio';
-import { loadSettings, saveSettings } from './settings';
-import { SettingsPanel } from './Menus';
+import { loadSettings } from './settings';
 import { loadSave } from './save';
 import { Profile, addMonster, loadProfile, saveProfile } from './profile';
 import { ELEMENTS, ELEMENT_ORDER, Element, SPECIES, STARTERS, fullKey, speciesById } from './monsters';
@@ -48,7 +47,6 @@ export class LabScene extends Phaser.Scene {
   private capsule: Phaser.GameObjects.Image | null = null;
   private sideButtons: SideButton[] = [];
   private journeyBtn!: Phaser.GameObjects.Container;
-  private settingsPanel!: SettingsPanel;
   private goldText!: Phaser.GameObjects.Text;
   private gemText!: Phaser.GameObjects.Text;
 
@@ -94,10 +92,6 @@ export class LabScene extends Phaser.Scene {
     this.buildSidebars();
     this.buildJourneyButton();
     this.buildDialog();
-    this.settingsPanel = new SettingsPanel(this, settings, (st) => {
-      saveSettings(st);
-      setSfxEnabled(st.sfx);
-    });
     this.monstersScreen = new MonstersScreen(this, {
       getMonsters: () => this.profile.monsters,
       addAll: () => {
@@ -203,12 +197,12 @@ export class LabScene extends Phaser.Scene {
       this.add.image(x - 38, 28, icon).setScale(2).setDepth(d);
       return this.add.text(x + 40, 28, '0', { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(1, 0.5).setDepth(d);
     };
-    this.goldText = pill(700, 'coin');
-    this.gemText = pill(816, 'gem');
+    this.goldText = pill(690, 'coin');
+    this.gemText = pill(806, 'gem');
     this.goldText.setText(String(loadSave()?.gold ?? 0));
     this.gemText.setText(String(this.profile.gems));
 
-    this.iconButton(W - 32, 28, 'icon-gear', d, () => this.settingsPanel.toggleOpen());
+    // a engrenagem é fixa na tela (src/UIScene.ts)
   }
 
   private iconButton(x: number, y: number, key: string, depth: number, onClick: () => void) {

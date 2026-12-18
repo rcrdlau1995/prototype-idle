@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import { MONSTERS, MonsterKind } from './config';
 import { Bestiary, nextStarAt, starsFor } from './bestiary';
-import { Settings } from './settings';
 import { sfx } from './audio';
 
 const W = 960;
@@ -99,59 +98,5 @@ export class BestiaryScreen {
         [`Dourados: ${e.golden}`, `Chefes: ${e.boss}`, `Habilidade: ${def.skillName}`, `Alcance: ${def.skillRange}`].join('\n'),
       );
     }
-  }
-}
-
-// ---------------------------------------------------------------------
-//  Configurações (engrenagem)
-// ---------------------------------------------------------------------
-export class SettingsPanel {
-  private root: Phaser.GameObjects.Container;
-  private sfxBtn: Phaser.GameObjects.Text;
-  private musicBtn: Phaser.GameObjects.Text;
-
-  constructor(private scene: Phaser.Scene, private settings: Settings, private onChange: (s: Settings) => void) {
-    const s = scene;
-    this.root = s.add.container(0, 0).setDepth(220).setVisible(false);
-    this.root.add(s.add.rectangle(W / 2, H / 2, W, H, 0x000000, 0.6).setInteractive());
-    this.root.add(s.add.rectangle(W / 2, H / 2, 380, 230, 0x111827).setStrokeStyle(2, 0x4b5563));
-    this.root.add(s.add.image(W / 2 - 150, H / 2 - 88, 'icon-gear').setScale(2));
-    this.root.add(s.add.text(W / 2 - 126, H / 2 - 101, 'Configurações', { fontFamily: 'monospace', fontSize: '20px', color: '#ffffff', fontStyle: 'bold' }));
-    const label = (y: number, t: string) =>
-      this.root.add(s.add.text(W / 2 - 160, y, t, { fontFamily: 'monospace', fontSize: '16px', color: '#e5e7eb' }));
-    label(H / 2 - 44, 'Som');
-    label(H / 2 + 4, 'Música');
-    this.root.add(s.add.text(W / 2 - 160, H / 2 + 26, '(ainda não tem música no jogo)', { fontFamily: 'monospace', fontSize: '10px', color: '#6b7280' }));
-    this.sfxBtn = button(s, W / 2 + 40, H / 2 - 50, '', '#065f46', () => this.toggle('sfx'));
-    this.musicBtn = button(s, W / 2 + 40, H / 2 - 2, '', '#065f46', () => this.toggle('music'));
-    this.root.add([this.sfxBtn, this.musicBtn]);
-    this.root.add(button(s, W / 2 - 34, H / 2 + 64, 'Fechar', '#7f1d1d', () => this.close()));
-    this.render();
-  }
-
-  private toggle(k: keyof Settings) {
-    this.settings[k] = !this.settings[k];
-    this.onChange(this.settings);
-    this.render();
-  }
-
-  private render() {
-    const set = (b: Phaser.GameObjects.Text, on: boolean) => b.setText(on ? 'Ligado' : 'Desligado').setBackgroundColor(on ? '#065f46' : '#4b5563');
-    set(this.sfxBtn, this.settings.sfx);
-    set(this.musicBtn, this.settings.music);
-  }
-
-  get isOpen() {
-    return this.root.visible;
-  }
-  open() {
-    this.root.setVisible(true);
-  }
-  close() {
-    this.root.setVisible(false);
-  }
-  toggleOpen() {
-    if (this.isOpen) this.close();
-    else this.open();
   }
 }

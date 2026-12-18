@@ -32,7 +32,7 @@ import { Skin } from './Fighter';
 import { createAllTextures } from './art';
 import { sfx, setSfxEnabled, unlockAudio, SfxName } from './audio';
 import { loadSettings, saveSettings } from './settings';
-import { BestiaryScreen, SettingsPanel } from './Menus';
+import { BestiaryScreen } from './Menus';
 import { Bestiary, emptyBestiary } from './bestiary';
 import { loadProfile } from './profile';
 import { Species, fullKey, speciesById } from './monsters';
@@ -113,7 +113,6 @@ export class GameScene extends Phaser.Scene {
   private characterScreen!: CharacterScreen;
   private shopScreen!: ShopScreen;
   private quickBar!: QuickBar;
-  private settingsPanel!: SettingsPanel;
   private fightClock = 0;
   private burn: { ticks: number; timer: number; dmg: number } | null = null;
   private dragonBurn: { ticks: number; timer: number; dmg: number } | null = null; // fogo rosa no dragão
@@ -226,7 +225,9 @@ export class GameScene extends Phaser.Scene {
     refreshUnlocks(this.talents, this.level);
     this.biome = stageAt(this.choice.index).biome as Biome;
 
-    createAllTextures(this);
+    // as texturas já são criadas na tela de início; recriar aqui apagaria as que
+    // outras telas estão usando (ex.: a engrenagem fixa)
+    if (!this.textures.exists('icon-gear')) createAllTextures(this);
     const settings = loadSettings();
     setSfxEnabled(settings.sfx);
     this.input.on('pointerdown', () => unlockAudio());
@@ -259,10 +260,6 @@ export class GameScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown-T', () => this.talentScreen.toggle());
     this.bestiaryScreen = new BestiaryScreen(this, () => this.bestiary);
     this.input.keyboard?.on('keydown-B', () => this.bestiaryScreen.toggle());
-    this.settingsPanel = new SettingsPanel(this, settings, (st) => {
-      saveSettings(st);
-      setSfxEnabled(st.sfx);
-    });
     this.mapScreen = new MapScreen(this, {
       progress: () => this.progress,
       current: () => this.choice,
@@ -273,13 +270,13 @@ export class GameScene extends Phaser.Scene {
     });
     this.input.keyboard?.on('keydown-M', () => this.openOnly(this.mapScreen));
     this.buildItemSystem();
-    this.iconButton(W - 36, 122, 'icon-gear', 'Configurações', () => this.settingsPanel.toggleOpen());
-    this.iconButton(W - 88, 122, 'icon-book', 'Bestiário (B)', () => this.bestiaryScreen.toggle());
-    this.iconButton(W - 140, 122, 'icon-shop', 'Loja (L)', () => this.openOnly(this.shopScreen));
-    this.iconButton(W - 192, 122, 'icon-hero', 'Personagem (C)', () => this.openOnly(this.characterScreen));
-    this.iconButton(W - 244, 122, 'icon-chest', 'Inventário (I)', () => this.openOnly(this.inventoryScreen));
-    this.iconButton(W - 296, 122, 'icon-map', 'Mapa (M)', () => this.openOnly(this.mapScreen));
-    this.iconButton(W - 348, 122, 'icon-home', 'Laboratório', () => this.backToLab());
+    // a engrenagem (configurações) é fixa na tela: src/UIScene.ts
+    this.iconButton(W - 36, 122, 'icon-book', 'Bestiário (B)', () => this.bestiaryScreen.toggle());
+    this.iconButton(W - 88, 122, 'icon-shop', 'Loja (L)', () => this.openOnly(this.shopScreen));
+    this.iconButton(W - 140, 122, 'icon-hero', 'Personagem (C)', () => this.openOnly(this.characterScreen));
+    this.iconButton(W - 192, 122, 'icon-chest', 'Inventário (I)', () => this.openOnly(this.inventoryScreen));
+    this.iconButton(W - 244, 122, 'icon-map', 'Mapa (M)', () => this.openOnly(this.mapScreen));
+    this.iconButton(W - 296, 122, 'icon-home', 'Laboratório', () => this.backToLab());
 
     this.spawnMonster();
     this.refreshHud();
@@ -331,12 +328,12 @@ export class GameScene extends Phaser.Scene {
     this.skillBar = new SkillBar(this, 24, 88, 51);
     this.updateSkillIcons();
 
-    const rp = this.add.rectangle(W - 212, 12, 200, 92, 0x000000, 0.5).setOrigin(0).setDepth(50);
+    const rp = this.add.rectangle(W - 262, 12, 200, 92, 0x000000, 0.5).setOrigin(0).setDepth(50);
     rp.setStrokeStyle(2, 0xffffff, 0.15);
-    this.goldText = this.add.text(W - 24, 20, '', { ...font, fontSize: '16px', color: '#facc15' }).setOrigin(1, 0).setDepth(51);
-    this.phaseText = this.add.text(W - 24, 42, '', { ...font, fontSize: '15px' }).setOrigin(1, 0).setDepth(51);
-    this.diffText = this.add.text(W - 24, 61, '', { ...font, fontSize: '12px', color: '#fcd34d' }).setOrigin(1, 0).setDepth(51);
-    this.killsText = this.add.text(W - 24, 78, '', { ...font, fontSize: '12px', color: '#d4d4d8' }).setOrigin(1, 0).setDepth(51);
+    this.goldText = this.add.text(W - 74, 20, '', { ...font, fontSize: '16px', color: '#facc15' }).setOrigin(1, 0).setDepth(51);
+    this.phaseText = this.add.text(W - 74, 42, '', { ...font, fontSize: '15px' }).setOrigin(1, 0).setDepth(51);
+    this.diffText = this.add.text(W - 74, 61, '', { ...font, fontSize: '12px', color: '#fcd34d' }).setOrigin(1, 0).setDepth(51);
+    this.killsText = this.add.text(W - 74, 78, '', { ...font, fontSize: '12px', color: '#d4d4d8' }).setOrigin(1, 0).setDepth(51);
 
     // modo ao vencer o chefe: repetir ou avançar
     this.modeButton = this.add
@@ -366,20 +363,7 @@ export class GameScene extends Phaser.Scene {
     }, '#065f46');
     this.makeButton(W - 330, H - 44, '+1 nível', () => this.debugLevels(1));
     this.makeButton(W - 230, H - 44, '+10 níveis', () => this.debugLevels(10));
-    let armed = false;
-    const reset = this.makeButton(W - 112, H - 44, 'Resetar', () => {
-      if (!armed) {
-        armed = true;
-        reset.setText('Certeza?');
-        this.time.delayedCall(2000 * this.speed, () => {
-          armed = false;
-          reset.setText('Resetar');
-        });
-        return;
-      }
-      clearSave();
-      this.scene.restart();
-    });
+    // resetar o jogo: engrenagem > aba Dev
   }
 
   private makeButton(x: number, y: number, label: string, onClick: () => void, bg = '#374151') {

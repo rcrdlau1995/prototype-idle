@@ -57,6 +57,15 @@ export function loadProfile(): Profile {
   return p;
 }
 
+/** Apaga o perfil (dev: volta o jogo pro começo). O próximo loadProfile cria um novo. */
+export function resetProfile() {
+  try {
+    localStorage.removeItem(KEY);
+  } catch {
+    /* ignora */
+  }
+}
+
 export function saveProfile(p: Profile) {
   try {
     localStorage.setItem(KEY, JSON.stringify(p));

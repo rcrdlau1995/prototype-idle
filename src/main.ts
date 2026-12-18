@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { GameScene } from './GameScene';
 import { BootScene } from './BootScene';
 import { LabScene } from './LabScene';
+import { UIScene } from './UIScene';
 import { SpriteGallery } from './art';
 
 const gallery = location.hash === '#sprites';
@@ -17,8 +18,8 @@ const game = new Phaser.Game({
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
   },
-  // boot (tela de início) → lab (menu principal) → game (jornada)
-  scene: gallery ? [SpriteGallery] : [BootScene, LabScene, GameScene],
+  // boot (tela de início) → lab (menu principal) → game (jornada); ui = engrenagem fixa por cima
+  scene: gallery ? [SpriteGallery] : [BootScene, LabScene, GameScene, UIScene],
 });
 
 // acesso pelo console do navegador (debug): window.__game

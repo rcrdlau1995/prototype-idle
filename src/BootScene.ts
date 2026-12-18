@@ -61,7 +61,10 @@ export class BootScene extends Phaser.Scene {
     const wait = Math.max(0, BOOT_MIN_MS - (performance.now() - this.startedAt));
     this.time.delayedCall(wait, () => {
       this.cameras.main.fadeOut(300, 0, 0, 0);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('lab'));
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.scene.launch('ui'); // engrenagem fixa por cima de tudo
+        this.scene.start('lab');
+      });
     });
   }
 }
