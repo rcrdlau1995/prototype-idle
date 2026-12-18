@@ -34,6 +34,8 @@ import { sfx, setSfxEnabled, unlockAudio, SfxName } from './audio';
 import { loadSettings, saveSettings } from './settings';
 import { BestiaryScreen, SettingsPanel } from './Menus';
 import { Bestiary, emptyBestiary } from './bestiary';
+import { loadProfile } from './profile';
+import { Species, fullKey, speciesById } from './monsters';
 
 const W = 960;
 const H = 540;
@@ -102,6 +104,7 @@ export class GameScene extends Phaser.Scene {
   private autoClock = 0;
   private mapScreen!: MapScreen;
   private character: CharacterId = 'ember';
+  private starter: Species | null = null; // monstro inicial do laboratório (substitui a arte do dragão)
   private form = 0; // forma atual (0 bebê, 1 e 2 despertares)
   private roster: Roster = emptyRoster(); // nível, XP e runas de cada personagem (o ativo fica em level/xp/equipped)
   private autoAdvance = false; // false = repete o estágio; true = avança sozinho
@@ -197,6 +200,8 @@ export class GameScene extends Phaser.Scene {
   }
 
   create() {
+    const prof = loadProfile();
+    this.starter = prof.starter ? speciesById(prof.starter) ?? null : null;
     const saved = loadSave();
     if (saved) {
       this.gold = saved.gold;
@@ -228,7 +233,7 @@ export class GameScene extends Phaser.Scene {
     this.scenery = new Scenery(this, GROUND_Y);
     this.scenery.build(this.biome);
 
-    this.dragon = new Fighter(this, DRAGON_X, GROUND_Y, DRAGON.size, DRAGON.color, 1, characterById(this.character).name, dragonSkin(this.character, 0));
+    this.dragon = new Fighter(this, DRAGON_X, GROUND_Y, DRAGON.size, DRAGON.color, 1, this.displayName(), this.skinFor(0));
     this.applyDragonStats(true);
     this.applyAwakening(false);
 
@@ -419,9 +424,18 @@ export class GameScene extends Phaser.Scene {
     this.skillBar.setIcon(3, this.stats.hasUltimate ? 'ultimate' : null, fx?.head.key);
   }
 
+  /** Arte do lutador: o monstro inicial (se tiver) ou o dragão na forma atual. */
+  private skinFor(form: number): Skin {
+    return this.starter ? starterSkin(this, this.starter) : dragonSkin(this.character, form);
+  }
+
+  private displayName() {
+    return this.starter?.name ?? characterById(this.character).name;
+  }
+
   /** Efeitos de skill desenhados pro personagem (null = usa os padrão do Dragão Brasa). */
   private charFx() {
-    return this.character === 'shade' ? DK_FX[Math.min(2, this.form)] : null;
+    return this.character === 'shade' && !this.starter ? DK_FX[Math.min(2, this.form)] : null;
   }
 
   /** Mostra um efeito de garrada em cima do monstro (Dragão Sombrio). */
@@ -440,7 +454,7 @@ export class GameScene extends Phaser.Scene {
   private refreshHud() {
     const st = this.stats;
     const aw = awakeningFor(this.level);
-    this.levelText.setText(`${characterById(this.character).name.split(' ')[0]}  Nv ${this.level}${aw ? '  ★'.repeat(AWAKENINGS.indexOf(aw) + 1) : ''}`);
+    this.levelText.setText(`${this.displayName().split(' ')[0]}  Nv ${this.level}${aw ? '  ★'.repeat(AWAKENINGS.indexOf(aw) + 1) : ''}`);
     this.statsText.setText(`Vida ${st.maxHp}  Ataque ${st.attack}  Defesa ${st.defense}`);
     const need = xpToNext(this.level);
     this.xpFill.width = 276 * Math.min(1, this.xp / need);
@@ -519,13 +533,13 @@ export class GameScene extends Phaser.Scene {
     const aw = awakeningFor(this.level);
     const form = aw ? AWAKENINGS.indexOf(aw) + 1 : 0;
     this.form = form;
-    this.dragon.setSkin(dragonSkin(this.character, form));
+    this.dragon.setSkin(this.skinFor(form));
     if (this.skillBar) this.updateSkillIcons();
     if (this.aura) {
       this.aura.destroy();
       this.aura = null;
     }
-    if (aw?.aura && !this.aura && this.character !== 'shade') {
+    if (aw?.aura && !this.aura && this.character !== 'shade' && !this.starter) {
       const h = this.dragon.visualHeight;
       this.aura = this.add.circle(0, -h / 2, h * 0.75, 0xff7a1a, 0.3);
       this.dragon.sprite.addAt(this.aura, 0);
@@ -581,7 +595,7 @@ export class GameScene extends Phaser.Scene {
     this.stashCharState();
     this.character = id;
     this.loadCharState(id);
-    this.dragon.setName(characterById(id).name);
+    this.dragon.setName(this.displayName());
     this.applyAwakening(false);
     this.applyDragonStats(true);
     this.dragon.resetPose();
@@ -1353,7 +1367,7 @@ export class GameScene extends Phaser.Scene {
         if (unequipRune(this.inv, this.equipped, type)) this.afterGearChange();
         else this.banner('Inventário cheio', '#fca5a5');
       },
-      previewTexture: () => dragonSkin(this.character, this.form).frames[0],
+      previewTexture: () => this.skinFor(this.form).frames[0],
       characters: () => CHARACTERS,
       current: () => this.character,
       levelOf: (id) => (id === this.character ? this.level : this.roster[id].level),
@@ -1362,7 +1376,7 @@ export class GameScene extends Phaser.Scene {
         const st = this.stats;
         const aw = awakeningFor(this.level);
         return [
-          `${characterById(this.character).name}  Nv ${this.level}${aw ? ` — ${aw.label}` : ''}`,
+          `${this.displayName()}  Nv ${this.level}${aw ? ` — ${aw.label}` : ''}`,
           `Vida        ${st.maxHp}`,
           `Ataque      ${st.attack}`,
           `Defesa      ${st.defense}`,
@@ -1727,6 +1741,15 @@ export class GameScene extends Phaser.Scene {
 // ---------------------------------------------------------------------
 //  Skins (arte de cada personagem)
 // ---------------------------------------------------------------------
+/** Monstro colecionável: uma ilustração só, que balança ao andar e tomba ao morrer. */
+const STARTER_HEIGHT = 88; // altura na tela, em pixels
+
+function starterSkin(scene: Phaser.Scene, sp: Species): Skin {
+  const key = fullKey(sp.id);
+  const h = scene.textures.exists(key) ? scene.textures.get(key).getSourceImage().height : STARTER_HEIGHT;
+  return { frames: [key], dead: key, fall: true, walk: 'step', sway: 5, pixelScale: 1, scale: STARTER_HEIGHT / h, flipX: !!sp.facesLeft };
+}
+
 function dragonSkin(character: CharacterId, form: number): Skin {
   if (character === 'shade') {
     const d = DK_FORMS[Math.min(2, form)];

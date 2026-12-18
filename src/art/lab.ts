@@ -19,13 +19,52 @@ export function createLabTextures(scene: Phaser.Scene) {
   g.outline(0x083344);
   g.toTexture(scene, 'gem');
 
-  // pata (monstros)
-  const p = new PixelArt(14, 14);
-  p.ellipse(7, 9.5, 3.6, 3, 0xf97316);
-  for (const [x, y] of [[2.5, 5.5], [5.5, 3], [8.5, 3], [11.5, 5.5]] as [number, number][]) p.ellipse(x, y, 1.6, 1.8, 0xf97316);
-  p.dots([[6, 8], [5, 9]], 0xfdba74);
-  p.outline(0x431407);
+  // pata de cachorro (monstros): almofada grande + 4 dedinhos
+  const p = new PixelArt(16, 16);
+  const fur = 0xf5deb3;
+  const pad = 0xf9a8d4;
+  p.polygon([[3.5, 10], [6, 7.5], [10, 7.5], [12.5, 10], [12.5, 13], [10.5, 14.5], [8, 13.5], [5.5, 14.5], [3.5, 13]], fur);
+  for (const [x, y] of [[2.3, 6.2], [5.6, 3.2], [10.4, 3.2], [13.7, 6.2]] as [number, number][]) p.ellipse(x, y, 1.9, 2.3, fur);
+  p.polygon([[5, 10.5], [6.5, 9], [9.5, 9], [11, 10.5], [11, 12.4], [9.8, 13.2], [8, 12.5], [6.2, 13.2], [5, 12.4]], pad);
+  for (const [x, y] of [[2.3, 6.4], [5.6, 3.4], [10.4, 3.4], [13.7, 6.4]] as [number, number][]) p.ellipse(x, y, 1, 1.3, pad);
+  p.dots([[6, 10], [7, 9]], 0xfce7f3);
+  p.outline(0x3b2414);
   p.toTexture(scene, 'icon-paw');
+
+  // ícones dos elementos
+  const fire = new PixelArt(12, 14);
+  fire.polygon([[6, 0.5], [10.5, 7], [10.5, 10], [8.5, 13], [3.5, 13], [1.5, 10], [1.5, 7], [4, 4], [5, 6.5]], 0xf97316);
+  fire.polygon([[6, 5], [8.5, 9], [8, 12], [4, 12], [3.5, 9.5]], 0xfacc15);
+  fire.ellipse(6, 10.5, 1.3, 1.5, 0xfef3c7);
+  fire.outline(0x7c2d12);
+  fire.toTexture(scene, 'el-fire');
+
+  const water = new PixelArt(12, 14);
+  water.polygon([[6, 0.5], [10, 6.5], [10.8, 9.5], [9, 12.5], [6, 13.5], [3, 12.5], [1.2, 9.5], [2, 6.5]], 0x38bdf8);
+  water.ellipse(6, 9.5, 3.8, 3.6, 0x38bdf8);
+  water.dots([[4, 7], [3, 8], [3, 9]], 0xe0f2fe);
+  water.outline(0x0c4a6e);
+  water.toTexture(scene, 'el-water');
+
+  const leaf = new PixelArt(14, 14);
+  leaf.polygon([[1, 13], [2, 7], [5, 3], [12.5, 1], [11, 8], [7, 12]], 0x4ade80);
+  leaf.line(2, 12, 10, 3, 0x166534);
+  leaf.dots([[5, 6], [4, 5]], 0xbbf7d0);
+  leaf.outline(0x14532d);
+  leaf.toTexture(scene, 'el-plant');
+
+  const bolt = new PixelArt(12, 14);
+  bolt.polygon([[7.5, 0.5], [1.5, 8], [5.5, 8], [3.5, 13.5], [10.5, 5.5], [6.5, 5.5], [9, 0.5]], 0xfacc15);
+  bolt.dots([[7, 2], [6, 3]], 0xfef9c3);
+  bolt.outline(0x713f12);
+  bolt.toTexture(scene, 'el-thunder');
+
+  const rock = new PixelArt(14, 12);
+  rock.polygon([[1, 9], [3, 3], [7, 1], [11, 2.5], [13, 7], [11.5, 11], [4, 11.5]], 0xa8a29e);
+  rock.polygon([[3, 3], [7, 1], [8, 5], [4, 6]], 0xd6d3d1);
+  rock.line(8, 5, 11, 9, 0x78716c);
+  rock.outline(0x292524);
+  rock.toTexture(scene, 'el-rock');
 
   // pergaminho (missões)
   const s = new PixelArt(14, 14);

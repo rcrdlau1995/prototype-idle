@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { createAllTextures } from './art';
 import { createLabTextures } from './art/lab';
 import { DK_FILES } from './art/darkDragon';
+import { MONSTER_FILES } from './monsters';
 import { FONT, H, W } from './ui';
 
 // Tela de início: fundo preto, título laranja e um loading pequeno.
@@ -49,11 +50,14 @@ export class BootScene extends Phaser.Scene {
     });
 
     for (const [key, url] of DK_FILES) if (!this.textures.exists(key)) this.load.image(key, url);
+    for (const [key, url] of MONSTER_FILES) if (!this.textures.exists(key)) this.load.image(key, url);
   }
 
   create() {
     createAllTextures(this);
     createLabTextures(this);
+    // artes dos monstros são ilustrações: suavizar ao reduzir (o jogo usa pixelArt no resto)
+    for (const [key] of MONSTER_FILES) if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
     const wait = Math.max(0, BOOT_MIN_MS - (performance.now() - this.startedAt));
     this.time.delayedCall(wait, () => {
       this.cameras.main.fadeOut(300, 0, 0, 0);

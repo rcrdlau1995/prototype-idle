@@ -17,6 +17,13 @@ export interface Skin {
   walk: 'hop' | 'step' | 'fly';
   pixelScale: number; // tamanho do pixel na tela (no tamanho 48)
   mouth?: { x: number; y: number }; // boca (pixels do desenho): de onde saem as magias
+  scale?: number; // escala fixa (ilustrações grandes, ex.: monstros colecionáveis); ignora pixelScale
+  flipX?: boolean; // a arte olha pra esquerda: espelha pra olhar pro inimigo
+}
+
+/** Escala da arte na tela. */
+function skinScale(skin: Skin, size: number) {
+  return skin.scale ?? Math.max(1, Math.round((skin.pixelScale * size) / 48));
 }
 
 type PoseName = 'angry' | 'attack' | 'cast' | 'ult' | 'hurt' | 'dead';
@@ -70,8 +77,8 @@ export class Fighter {
     this.sprite = scene.add.container(0, 0);
 
     if (skin) {
-      this.baseScale = Math.max(1, Math.round((skin.pixelScale * size) / 48));
-      this.image = scene.add.image(0, 0, skin.frames[0]).setOrigin(0.5, 1).setScale(this.baseScale);
+      this.baseScale = skinScale(skin, size);
+      this.image = scene.add.image(0, 0, skin.frames[0]).setOrigin(0.5, 1).setScale(this.baseScale).setFlipX(!!skin.flipX);
       this.sprite.add(this.image);
       if (skin.walk === 'fly') this.sprite.y = -this.hover;
     } else {
@@ -106,8 +113,8 @@ export class Fighter {
   setSkin(skin: Skin) {
     if (!this.image) return;
     this.skin = skin;
-    this.baseScale = Math.max(1, Math.round((skin.pixelScale * this.size) / 48));
-    this.image.setTexture(skin.frames[0]).setScale(this.baseScale);
+    this.baseScale = skinScale(skin, this.size);
+    this.image.setTexture(skin.frames[0]).setScale(this.baseScale).setFlipX(!!skin.flipX);
     this.layoutBars();
   }
 

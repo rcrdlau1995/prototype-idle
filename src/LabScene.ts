@@ -4,8 +4,9 @@ import { sfx, setSfxEnabled, unlockAudio } from './audio';
 import { loadSettings, saveSettings } from './settings';
 import { SettingsPanel } from './Menus';
 import { loadSave } from './save';
-import { Profile, loadProfile, saveProfile } from './profile';
-import { characterById } from './characters';
+import { Profile, addMonster, loadProfile, saveProfile } from './profile';
+import { ELEMENTS, ELEMENT_ORDER, Element, SPECIES, STARTERS, fullKey, speciesById } from './monsters';
+import { MonstersScreen } from './MonstersScreen';
 
 // =====================================================================
 //  LABORATÓRIO — o menu principal do jogo.
@@ -14,14 +15,19 @@ import { characterById } from './characters';
 // =====================================================================
 
 const DOCTOR_NAME = 'Dr. Alvin';
-// Monstro inicial: ainda em definição. Por enquanto é o Dragão Brasa (personagem "ember").
-const STARTER_ID = 'ember';
+// Os monstros iniciais (um por elemento) ficam em STARTERS, em src/monsters.ts.
 
 const TOP_H = 56;
 const SIDE_W = 84;
 const FLOOR_Y = 372;
 const DOCTOR_X = 330;
 const STARTER_X = 560;
+
+interface Line {
+  text: string;
+  onShow?: () => void;
+  choice?: boolean; // depois do texto, mostra os botões de elemento
+}
 
 interface MenuItem {
   icon: string;
@@ -50,7 +56,10 @@ export class LabScene extends Phaser.Scene {
   private dialog!: Phaser.GameObjects.Container;
   private dialogText!: Phaser.GameObjects.Text;
   private dialogArrow!: Phaser.GameObjects.Text;
-  private lines: { text: string; onShow?: () => void }[] = [];
+  private lines: Line[] = [];
+  private choices!: Phaser.GameObjects.Container;
+  private choosing = false;
+  private monstersScreen!: MonstersScreen;
   private lineIndex = 0;
   private typing: Phaser.Time.TimerEvent | null = null;
   private onDialogEnd: (() => void) | null = null;
@@ -65,6 +74,7 @@ export class LabScene extends Phaser.Scene {
     this.capsule = null;
     this.typing = null;
     this.onDialogEnd = null;
+    this.choosing = false;
   }
 
   create() {
@@ -87,6 +97,13 @@ export class LabScene extends Phaser.Scene {
     this.settingsPanel = new SettingsPanel(this, settings, (st) => {
       saveSettings(st);
       setSfxEnabled(st.sfx);
+    });
+    this.monstersScreen = new MonstersScreen(this, {
+      getMonsters: () => this.profile.monsters,
+      addAll: () => {
+        for (const sp of SPECIES) if (!this.profile.monsters.some((m) => m.species === sp.id)) addMonster(this.profile, sp.id);
+        saveProfile(this.profile);
+      },
     });
 
     if (this.profile.introDone) {
@@ -211,7 +228,7 @@ export class LabScene extends Phaser.Scene {
   private buildSidebars() {
     const soon = (what: string) => () => this.toast(`${what}: em breve`);
     const left: MenuItem[] = [
-      { icon: 'icon-paw', label: 'Monstros', onClick: () => this.toast(`Seu parceiro: ${characterById(this.profile.starter ?? STARTER_ID).name}`) },
+      { icon: 'icon-paw', label: 'Monstros', onClick: () => this.monstersScreen.open() },
       { icon: 'icon-chest', label: 'Mochila', onClick: soon('Mochila') },
       { icon: 'icon-book', label: 'Coleção', onClick: soon('Coleção') },
     ];
@@ -273,21 +290,24 @@ export class LabScene extends Phaser.Scene {
   //  Monstro inicial
   // ------------------------------------------------------------------
   private showStarter(animate: boolean) {
-    const def = characterById(this.profile.starter ?? STARTER_ID);
-    const img = this.add.image(STARTER_X, FLOOR_Y - 14, def.portrait).setOrigin(0.5, 1).setScale(3).setDepth(9).setFlipX(true);
+    const sp = this.profile.starter ? speciesById(this.profile.starter) : undefined;
+    if (!sp) return;
+    const img = this.add.image(STARTER_X, FLOOR_Y - 14, fullKey(sp.id)).setOrigin(0.5, 1).setDepth(9);
+    const scale = Math.min(130 / img.height, 150 / img.width);
+    img.setScale(scale);
     this.starter = img;
     const name = this.add
-      .text(STARTER_X, FLOOR_Y - 14 - img.displayHeight - 12, def.name, { fontFamily: FONT, fontSize: '13px', color: '#fdba74', fontStyle: 'bold' })
+      .text(STARTER_X, FLOOR_Y - 14 - img.displayHeight - 12, sp.name, { fontFamily: FONT, fontSize: '13px', color: ELEMENTS[sp.element].css, fontStyle: 'bold' })
       .setOrigin(0.5)
       .setStroke('#000000', 3)
       .setDepth(9);
     if (animate) {
       img.setScale(0);
       name.setAlpha(0);
-      this.tweens.add({ targets: img, scale: 3, duration: 450, ease: 'Back.easeOut' });
+      this.tweens.add({ targets: img, scale, duration: 450, ease: 'Back.easeOut' });
       this.tweens.add({ targets: name, alpha: 1, delay: 350, duration: 300 });
     }
-    this.tweens.add({ targets: img, y: img.y - 5, duration: 600, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: animate ? 500 : 0 });
+    this.tweens.add({ targets: img, y: img.y - 4, duration: 700, yoyo: true, repeat: -1, ease: 'Sine.easeInOut', delay: animate ? 500 : 0 });
   }
 
   private openCapsule() {
@@ -325,12 +345,65 @@ export class LabScene extends Phaser.Scene {
     this.tweens.add({ targets: this.dialogArrow, y: by + 90, duration: 400, yoyo: true, repeat: -1 });
     c.add([bg, tag, tagText, this.dialogText, this.dialogArrow]);
     bg.on('pointerdown', () => this.advanceDialog());
+    this.buildChoices();
     this.input.keyboard?.on('keydown-SPACE', () => this.dialog.visible && this.advanceDialog());
     this.input.keyboard?.on('keydown-ENTER', () => this.dialog.visible && this.advanceDialog());
     this.dialog = c;
   }
 
-  private say(lines: { text: string; onShow?: () => void }[], onEnd?: () => void) {
+  /** Botões de elemento (aparecem quando o Doutor pergunta). */
+  private buildChoices() {
+    const c = this.add.container(0, 0).setDepth(101).setVisible(false);
+    const y = 352;
+    ELEMENT_ORDER.forEach((el, i) => {
+      const info = ELEMENTS[el];
+      const x = W / 2 + (i - 2) * 132;
+      const bg = this.add.rectangle(x, y, 122, 46, 0x111827, 0.97).setStrokeStyle(3, info.color).setInteractive({ useHandCursor: true });
+      const icon = this.add.image(x - 38, y, info.icon).setScale(2.2);
+      const t = this.add.text(x + 12, y, info.name, { fontFamily: FONT, fontSize: '16px', color: info.css, fontStyle: 'bold' }).setOrigin(0.5);
+      bg.on('pointerover', () => bg.setFillStyle(0x1f2937));
+      bg.on('pointerout', () => bg.setFillStyle(0x111827));
+      bg.on('pointerdown', () => this.pickElement(el));
+      c.add([bg, icon, t]);
+    });
+    this.choices = c;
+  }
+
+  private showChoices() {
+    this.choosing = true;
+    this.dialogArrow.setVisible(false);
+    this.choices.setVisible(true).setAlpha(0);
+    this.tweens.add({ targets: this.choices, alpha: 1, duration: 200 });
+  }
+
+  private pickElement(el: Element) {
+    if (!this.choosing) return;
+    sfx('click');
+    this.choosing = false;
+    this.choices.setVisible(false);
+    const id = STARTERS[el];
+    const sp = speciesById(id);
+    if (!sp) return;
+    this.profile.starter = id;
+    this.say(
+      [
+        { text: `${ELEMENTS[el].name}! Ótima escolha. Vamos ver quem está aí dentro...`, onShow: () => this.time.delayedCall(500, () => this.openCapsule()) },
+        { text: `Um ${sp.name}! Cuide bem dele, e ele vai cuidar de você.` },
+        { text: 'Você pode ver seus monstros no menu da pata, aqui do lado.' },
+        { text: 'Quando estiver pronto, aperte JORNADA e saia pra treinar. Boa sorte!' },
+      ],
+      () => {
+        this.profile.introDone = true;
+        if (!this.profile.monsters.some((m) => m.species === id)) addMonster(this.profile, id);
+        saveProfile(this.profile);
+        if (this.capsule) this.openCapsule();
+        this.setUnlocked(true);
+        this.toast('Menus liberados!');
+      },
+    );
+  }
+
+  private say(lines: Line[], onEnd?: () => void) {
     this.lines = lines;
     this.lineIndex = 0;
     this.onDialogEnd = onEnd ?? null;
@@ -362,11 +435,14 @@ export class LabScene extends Phaser.Scene {
   private finishTyping() {
     this.typing?.remove();
     this.typing = null;
-    this.dialogText.setText(this.lines[this.lineIndex].text);
-    this.dialogArrow.setVisible(true);
+    const line = this.lines[this.lineIndex];
+    this.dialogText.setText(line.text);
+    if (line.choice) this.showChoices();
+    else this.dialogArrow.setVisible(true);
   }
 
   private advanceDialog() {
+    if (this.choosing) return;
     if (this.typing) {
       this.finishTyping();
       return;
@@ -386,26 +462,13 @@ export class LabScene extends Phaser.Scene {
   }
 
   private startIntro() {
-    const starterName = characterById(STARTER_ID).name;
-    this.say(
-      [
-        { text: 'Ah, você chegou! Seja bem-vindo ao meu laboratório.' },
-        { text: `Eu sou o ${DOCTOR_NAME}. Passei a vida inteira estudando os monstros deste mundo.` },
-        { text: 'Eles podem ser colecionados, treinados... e lutam ao lado de quem confia neles.' },
-        { text: 'Mas ninguém começa uma jornada sozinho. Todo treinador precisa de um parceiro.' },
-        { text: 'Esta cápsula é pra você. Vamos ver quem está aí dentro!', onShow: () => this.time.delayedCall(600, () => this.openCapsule()) },
-        { text: `Um ${starterName}! Cuide bem dele, e ele vai cuidar de você.` },
-        { text: 'Quando estiver pronto, aperte JORNADA e saia pra treinar. Boa sorte!' },
-      ],
-      () => {
-        this.profile.introDone = true;
-        this.profile.starter = STARTER_ID;
-        saveProfile(this.profile);
-        if (this.capsule) this.openCapsule();
-        this.setUnlocked(true);
-        this.toast('Menus liberados!');
-      },
-    );
+    this.say([
+      { text: 'Ah, você chegou! Seja bem-vindo ao meu laboratório.' },
+      { text: `Eu sou o ${DOCTOR_NAME}. Passei a vida inteira estudando os monstros deste mundo.` },
+      { text: 'Eles podem ser colecionados, treinados... e lutam ao lado de quem confia neles.' },
+      { text: 'Mas ninguém começa uma jornada sozinho. Todo treinador precisa de um parceiro.' },
+      { text: 'Esta cápsula é pra você. Mas antes me diga: com qual elemento você quer começar?', choice: true },
+    ]);
   }
 
   private talkToDoctor() {
