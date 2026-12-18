@@ -2,7 +2,7 @@
 //  MONSTROS COLECIONÁVEIS — espécies, elementos, status e habilidades.
 //  Arte em src/assets/monsters/<id>-full.png e <id>-face.png
 //  (geradas por tools/monsters/process.mjs a partir das artes originais).
-//  Status ainda simplificados: só pra mostrar na tela de Monstros.
+//  Os status são usados nas lutas do farm (src/battle.ts).
 // =====================================================================
 
 export type Element = 'fire' | 'water' | 'plant' | 'thunder' | 'rock';
@@ -17,9 +17,31 @@ export const ELEMENTS: Record<Element, { name: string; color: number; css: strin
 
 export const ELEMENT_ORDER: Element[] = ['fire', 'water', 'plant', 'thunder', 'rock'];
 
+/**
+ * Ciclo de vantagem: cada elemento é forte contra o próximo.
+ * Fogo > Planta > Pedra > Raio > Água > Fogo
+ */
+export const BEATS: Record<Element, Element> = {
+  fire: 'plant',
+  plant: 'rock',
+  rock: 'thunder',
+  thunder: 'water',
+  water: 'fire',
+};
+export const ADVANTAGE_MUL = 1.25; // dano a favor
+export const DISADVANTAGE_MUL = 0.8; // dano contra
+
+/** Multiplicador de dano de um elemento atacando outro. */
+export function elementMultiplier(attacker: Element, defender: Element): number {
+  if (BEATS[attacker] === defender) return ADVANTAGE_MUL;
+  if (BEATS[defender] === attacker) return DISADVANTAGE_MUL;
+  return 1;
+}
+
 export interface Skill {
   name: string;
   desc: string;
+  heal?: boolean; // cura o aliado com menos vida em vez de atacar
 }
 
 export interface BaseStats {
@@ -42,7 +64,7 @@ export interface Species {
 
 export const SPECIES: Species[] = [
   {
-    id: 'bode-chamas', facesLeft: true, name: 'Bode das Chamas', element: 'fire', stars: 2,
+    id: 'bode-chamas', facesLeft: true, name: 'Bode das Chamas', element: 'fire', stars: 3,
     base: { hp: 110, attack: 14, defense: 8, speed: 10 },
     skills: [
       { name: 'Chifrada em Brasa', desc: 'Investe com os chifres em chamas.' },
@@ -51,7 +73,7 @@ export const SPECIES: Species[] = [
     ultimate: { name: 'Estouro Flamejante', desc: 'Dispara em chamas e atropela todos à frente.' },
   },
   {
-    id: 'caramujo-gosma', name: 'Caramujo de Gosma', element: 'water', stars: 2,
+    id: 'caramujo-gosma', name: 'Caramujo de Gosma', element: 'water', stars: 3,
     base: { hp: 130, attack: 9, defense: 14, speed: 6 },
     skills: [
       { name: 'Pazada', desc: 'Acerta o inimigo com a pá.' },
@@ -60,16 +82,16 @@ export const SPECIES: Species[] = [
     ultimate: { name: 'Casco Blindado', desc: 'Se esconde na concha e reflete o dano.' },
   },
   {
-    id: 'panda-bambu', name: 'Panda de Bambu', element: 'plant', stars: 2,
+    id: 'panda-bambu', name: 'Panda de Bambu', element: 'plant', stars: 3,
     base: { hp: 140, attack: 11, defense: 12, speed: 7 },
     skills: [
       { name: 'Bambuzada', desc: 'Golpe pesado com um bambu.' },
-      { name: 'Lanche Verde', desc: 'Mastiga folhas e recupera vida.' },
+      { name: 'Lanche Verde', desc: 'Mastiga folhas e cura o aliado mais ferido.', heal: true },
     ],
     ultimate: { name: 'Floresta de Bambu', desc: 'Bambus brotam do chão e prendem os inimigos.' },
   },
   {
-    id: 'tigre-eletrico', facesLeft: true, name: 'Tigre Elétrico', element: 'thunder', stars: 2,
+    id: 'tigre-eletrico', facesLeft: true, name: 'Tigre Elétrico', element: 'thunder', stars: 3,
     base: { hp: 100, attack: 15, defense: 7, speed: 13 },
     skills: [
       { name: 'Garra Faísca', desc: 'Arranhão rápido e carregado.' },
@@ -78,7 +100,7 @@ export const SPECIES: Species[] = [
     ultimate: { name: 'Tempestade Listrada', desc: 'Raios caem sobre todos os inimigos.' },
   },
   {
-    id: 'macaco-lutador', name: 'Macaco Lutador', element: 'rock', stars: 2,
+    id: 'macaco-lutador', name: 'Macaco Lutador', element: 'rock', stars: 3,
     base: { hp: 120, attack: 13, defense: 11, speed: 9 },
     skills: [
       { name: 'Soco de Pedra', desc: 'Soco com a luva de rocha.' },
@@ -110,7 +132,7 @@ export const SPECIES: Species[] = [
     base: { hp: 95, attack: 12, defense: 8, speed: 12 },
     skills: [
       { name: 'Pétala Cortante', desc: 'Atira pétalas afiadas.' },
-      { name: 'Pólen Calmante', desc: 'Cura um pouco a vida da equipe.' },
+      { name: 'Pólen Calmante', desc: 'Cura o aliado mais ferido.', heal: true },
     ],
     ultimate: { name: 'Jardim Florido', desc: 'Flores brotam e curam enquanto ferem os inimigos.' },
   },
@@ -150,6 +172,24 @@ export interface OwnedMonster {
   uid: string;
   species: string;
   level: number;
+  xp: number; // XP dentro do nível atual
+}
+
+/** XP pra passar do nível atual pro próximo. */
+export function xpToNext(level: number): number {
+  return 30 + (level - 1) * 15;
+}
+
+/** Soma XP e sobe de nível quantas vezes der. Devolve quantos níveis subiu. */
+export function gainXp(m: OwnedMonster, amount: number): number {
+  m.xp += amount;
+  let ups = 0;
+  while (m.xp >= xpToNext(m.level)) {
+    m.xp -= xpToNext(m.level);
+    m.level++;
+    ups++;
+  }
+  return ups;
 }
 
 /** Status no nível atual (simplificado: +6% por nível). */

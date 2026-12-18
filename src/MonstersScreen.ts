@@ -1,7 +1,8 @@
 import Phaser from 'phaser';
 import { FONT, H, W } from './ui';
 import { sfx } from './audio';
-import { ELEMENTS, OwnedMonster, SPECIES, Species, faceKey, fullKey, speciesById, statsAt } from './monsters';
+import { ELEMENTS, OwnedMonster, SPECIES, Species, faceKey, fullKey, speciesById, statsAt, xpToNext } from './monsters';
+import { BATTLE } from './battle';
 
 // =====================================================================
 //  MEUS MONSTROS — grade de quadrados com o rosto de cada monstro.
@@ -24,10 +25,18 @@ interface Cell {
   monster: OwnedMonster;
 }
 
+// cores do selo de posição no time (1º, 2º, 3º)
+const TEAM_COLORS = ['#f97316', '#38bdf8', '#a78bfa'];
+
 export interface MonstersScreenHooks {
   getMonsters: () => OwnedMonster[];
   /** debug: ganha um de cada espécie */
   addAll: () => void;
+  /** posição no time (0, 1, 2) ou -1 */
+  teamIndex: (uid: string) => number;
+  /** põe/tira do time; false = não deu (time cheio ou último do time) */
+  toggleTeam: (uid: string) => boolean;
+  teamCount: () => number;
 }
 
 export class MonstersScreen {
@@ -49,6 +58,8 @@ export class MonstersScreen {
   private levelText!: Phaser.GameObjects.Text;
   private skillTexts: { name: Phaser.GameObjects.Text; desc: Phaser.GameObjects.Text }[] = [];
   private empty: Phaser.GameObjects.Text;
+  private teamBtn!: Phaser.GameObjects.Text;
+  private msg!: Phaser.GameObjects.Text;
 
   constructor(private scene: Phaser.Scene, private hooks: MonstersScreenHooks) {
     const s = scene;
@@ -117,6 +128,21 @@ export class MonstersScreen {
     this.levelText = s.add
       .text(x + 22, 134, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', backgroundColor: '#111827', padding: { x: 5, y: 2 } });
     d.add([this.artBg, this.art, this.levelText]);
+    this.teamBtn = s.add
+      .text(x + PANEL_W - 20, 290, '', { fontFamily: FONT, fontSize: '11px', color: '#ffffff', backgroundColor: '#065f46', padding: { x: 8, y: 4 } })
+      .setOrigin(1, 1)
+      .setInteractive({ useHandCursor: true });
+    this.teamBtn.on('pointerdown', () => {
+      if (!this.selected) return;
+      sfx('click');
+      if (!this.hooks.toggleTeam(this.selected)) {
+        this.flash(this.hooks.teamCount() >= BATTLE.teamSize ? 'Time cheio (máx. 3)' : 'O time precisa de pelo menos 1');
+        return;
+      }
+      this.rebuild();
+    });
+    this.msg = s.add.text(x + PANEL_W / 2, 250, '', { fontFamily: FONT, fontSize: '12px', color: '#fca5a5', backgroundColor: '#111827', padding: { x: 6, y: 3 } }).setOrigin(0.5).setVisible(false);
+    d.add([this.teamBtn, this.msg]);
 
     // status
     d.add(s.add.text(x + 14, 304, 'Status', { fontFamily: FONT, fontSize: '12px', color: '#9ca3af' }));
@@ -156,7 +182,12 @@ export class MonstersScreen {
     this.elemText.setText(el.name).setColor(el.css);
     this.starsText.setText('★'.repeat(sp.stars));
     this.artBg.setStrokeStyle(2, el.color);
-    this.levelText.setText(`Nv ${m.level}`);
+    this.levelText.setText(`Nv ${m.level}  ·  XP ${m.xp}/${xpToNext(m.level)}`);
+    const ti = this.hooks.teamIndex(m.uid);
+    this.teamBtn
+      .setText(ti >= 0 ? `No time (${ti + 1}º) — tirar` : '+ Colocar no time')
+      .setBackgroundColor(ti >= 0 ? '#7c2d12' : '#065f46');
+    this.msg.setText('').setVisible(false);
 
     // cabe a arte inteira no quadro
     this.art.setTexture(fullKey(sp.id)).setScale(1);
@@ -182,7 +213,7 @@ export class MonstersScreen {
     this.grid.removeAll(true);
     this.cells = [];
     const list = this.hooks.getMonsters();
-    this.countText.setText(`${list.length} monstro${list.length === 1 ? '' : 's'}`);
+    this.countText.setText(`${list.length} monstro${list.length === 1 ? '' : 's'}   ·   Time ${this.hooks.teamCount()}/${BATTLE.teamSize} (o 1º vai na frente)`);
     this.empty.setVisible(list.length === 0);
     list.forEach((m, i) => this.cells.push(this.makeCell(m, i)));
     if (!list.some((m) => m.uid === this.selected)) this.selected = list[0]?.uid ?? null;
@@ -210,6 +241,14 @@ export class MonstersScreen {
       .setOrigin(1, 1)
       .setStroke('#000000', 2);
     c.add([frame, face, elem, lvl, stars]);
+    const ti = this.hooks.teamIndex(m.uid);
+    if (ti >= 0) {
+      c.add(
+        s.add
+          .text(CELL - 3, 3, `T${ti + 1}`, { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold', backgroundColor: TEAM_COLORS[ti], padding: { x: 3, y: 1 } })
+          .setOrigin(1, 0),
+      );
+    }
 
     frame.setInteractive({ useHandCursor: true });
     frame.on('pointerdown', () => {
@@ -231,6 +270,12 @@ export class MonstersScreen {
       cell.root.setScale(on ? 1.04 : 1);
     }
     this.showDetail(this.cells.find((c) => c.monster.uid === uid)?.monster ?? null);
+  }
+
+  private flash(text: string) {
+    this.msg.setText(text).setAlpha(1).setVisible(true);
+    this.scene.tweens.killTweensOf(this.msg);
+    this.scene.tweens.add({ targets: this.msg, alpha: 0, delay: 1400, duration: 300 });
   }
 
   get isOpen() {

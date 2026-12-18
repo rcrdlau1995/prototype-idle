@@ -35,7 +35,8 @@ import { loadSettings, saveSettings } from './settings';
 import { BestiaryScreen } from './Menus';
 import { Bestiary, emptyBestiary } from './bestiary';
 import { loadProfile } from './profile';
-import { Species, fullKey, speciesById } from './monsters';
+import { Species, speciesById } from './monsters';
+import { monsterSkin as collectibleSkin } from './monsterSkin';
 
 const W = 960;
 const H = 540;
@@ -410,7 +411,7 @@ export class GameScene extends Phaser.Scene {
 
   /** Arte do lutador: o monstro inicial (se tiver) ou o dragão na forma atual. */
   private skinFor(form: number): Skin {
-    return this.starter ? starterSkin(this, this.starter) : dragonSkin(this.character, form);
+    return this.starter ? collectibleSkin(this, this.starter, STARTER_HEIGHT, true) : dragonSkin(this.character, form);
   }
 
   private displayName() {
@@ -1727,12 +1728,6 @@ export class GameScene extends Phaser.Scene {
 // ---------------------------------------------------------------------
 /** Monstro colecionável: uma ilustração só, que balança ao andar e tomba ao morrer. */
 const STARTER_HEIGHT = 88; // altura na tela, em pixels
-
-function starterSkin(scene: Phaser.Scene, sp: Species): Skin {
-  const key = fullKey(sp.id);
-  const h = scene.textures.exists(key) ? scene.textures.get(key).getSourceImage().height : STARTER_HEIGHT;
-  return { frames: [key], dead: key, fall: true, walk: 'step', sway: 5, pixelScale: 1, scale: STARTER_HEIGHT / h, flipX: !!sp.facesLeft };
-}
 
 function dragonSkin(character: CharacterId, form: number): Skin {
   if (character === 'shade') {

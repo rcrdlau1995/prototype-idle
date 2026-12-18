@@ -55,7 +55,7 @@ export class UIScene extends Phaser.Scene {
 
   private buildPanel() {
     const pw = 420;
-    const ph = 260;
+    const ph = 290;
     const px = W / 2 - pw / 2;
     const py = H / 2 - ph / 2;
     const c = this.add.container(0, 0).setVisible(false);
@@ -98,6 +98,12 @@ export class UIScene extends Phaser.Scene {
     );
     this.resetBtn = this.button(px + 24, py + 172, 'Resetar jogo', '#991b1b', () => this.reset());
     dev.add(this.resetBtn);
+    dev.add(
+      this.button(px + 24, py + 214, 'Abrir jornada antiga (dragão)', '#374151', () => {
+        this.close();
+        this.goTo('game');
+      }),
+    );
 
     c.add([geral, dev]);
     this.pages = { geral, dev };
@@ -155,8 +161,13 @@ export class UIScene extends Phaser.Scene {
     resetProfile();
     this.close();
     // fecha o que estiver aberto e volta pro laboratório (o Doutor começa do zero)
-    for (const key of ['game', 'lab']) if (this.scene.isActive(key) || this.scene.isPaused(key)) this.scene.stop(key);
-    this.scene.launch('lab');
+    this.goTo('lab');
+  }
+
+  /** Fecha a tela atual (laboratório, farm ou jornada antiga) e abre outra. */
+  private goTo(key: 'lab' | 'farm' | 'game') {
+    for (const k of ['game', 'farm', 'hunts', 'lab']) if (this.scene.isActive(k) || this.scene.isPaused(k)) this.scene.stop(k);
+    this.scene.launch(key);
     this.scene.bringToTop();
   }
 

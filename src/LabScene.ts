@@ -2,8 +2,7 @@ import Phaser from 'phaser';
 import { FONT, H, W } from './ui';
 import { sfx, setSfxEnabled, unlockAudio } from './audio';
 import { loadSettings } from './settings';
-import { loadSave } from './save';
-import { Profile, addMonster, loadProfile, saveProfile } from './profile';
+import { Profile, addMonster, loadProfile, saveProfile, toggleTeam } from './profile';
 import { ELEMENTS, ELEMENT_ORDER, Element, SPECIES, STARTERS, fullKey, speciesById } from './monsters';
 import { MonstersScreen } from './MonstersScreen';
 
@@ -98,6 +97,13 @@ export class LabScene extends Phaser.Scene {
         for (const sp of SPECIES) if (!this.profile.monsters.some((m) => m.species === sp.id)) addMonster(this.profile, sp.id);
         saveProfile(this.profile);
       },
+      teamIndex: (uid) => this.profile.team.indexOf(uid),
+      toggleTeam: (uid) => {
+        const ok = toggleTeam(this.profile, uid);
+        if (ok) saveProfile(this.profile);
+        return ok;
+      },
+      teamCount: () => this.profile.team.length,
     });
 
     if (this.profile.introDone) {
@@ -199,7 +205,7 @@ export class LabScene extends Phaser.Scene {
     };
     this.goldText = pill(690, 'coin');
     this.gemText = pill(806, 'gem');
-    this.goldText.setText(String(loadSave()?.gold ?? 0));
+    this.goldText.setText(String(this.profile.gold));
     this.gemText.setText(String(this.profile.gems));
 
     // a engrenagem é fixa na tela (src/UIScene.ts)
@@ -272,7 +278,7 @@ export class LabScene extends Phaser.Scene {
     bg.on('pointerdown', () => {
       sfx('click');
       this.cameras.main.fadeOut(250, 0, 0, 0);
-      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('game'));
+      this.cameras.main.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => this.scene.start('hunts'));
     });
     bg.on('pointerover', () => bg.setFillStyle(0xea580c));
     bg.on('pointerout', () => bg.setFillStyle(0xc2410c));

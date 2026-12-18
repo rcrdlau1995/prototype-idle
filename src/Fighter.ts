@@ -217,6 +217,11 @@ export class Fighter {
     for (const o of [this.hpBg, this.hpFill, this.hpText, this.nameText]) o.setVisible(false);
   }
 
+  /** Mostra de novo nome e barra de vida (depois de reviver). */
+  showBars() {
+    for (const o of [this.hpBg, this.hpFill, this.hpText, this.nameText]) o.setVisible(true);
+  }
+
   /** Avanço rápido pra frente e volta (ataque físico). */
   lunge(direction: 1 | -1) {
     this.scene.tweens.add({
