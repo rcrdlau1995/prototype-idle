@@ -3,6 +3,7 @@
 import { clearSave } from './save';
 import { OwnedMonster, speciesById } from './monsters';
 import { BATTLE } from './battle';
+import { Items, MAX_STARS } from './evolution';
 
 const KEY = 'prototype-idle-profile-v1';
 
@@ -17,11 +18,12 @@ export interface Profile {
   tutorialDone: boolean; // venceu a hunt tutorial (libera as hunts Nv 1–10)
   tutorialGifts: number; // quantos monstros o tutorial já deu (0–2)
   cleared: string[]; // hunts vencidas até a luta 10 (src/hunts.ts)
+  items: Items; // fragmentos e pedras (src/evolution.ts)
 }
 
 const fresh = (): Profile => ({
   name: 'Treinador', introDone: false, starter: null, monsters: [], team: [], gold: 0, gems: 0,
-  tutorialDone: false, tutorialGifts: 0, cleared: [],
+  tutorialDone: false, tutorialGifts: 0, cleared: [], items: {},
 });
 
 const num = (v: unknown, min: number, def: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min ? Math.floor(v) : def);
@@ -38,7 +40,17 @@ function sanitizeMonsters(raw: unknown): OwnedMonster[] {
       species: r.species,
       level: num(r.level, 1, 1),
       xp: num(r.xp, 0, 0),
+      stars: Math.min(MAX_STARS, num(r.stars, 1, speciesById(r.species)!.stars)),
+      evo: Math.min(2, num(r.evo, 0, 0)),
     });
+  }
+  return out;
+}
+
+function sanitizeItems(raw: unknown): Items {
+  const out: Items = {};
+  if (raw && typeof raw === 'object') {
+    for (const [k, v] of Object.entries(raw)) if (typeof v === 'number' && Number.isFinite(v) && v > 0) out[k] = Math.floor(v);
   }
   return out;
 }
@@ -60,6 +72,7 @@ export function loadProfile(): Profile {
         tutorialDone: d.tutorialDone === true,
         tutorialGifts: Math.min(2, num(d.tutorialGifts, 0, 0)),
         cleared: Array.isArray(d.cleared) ? d.cleared.filter((c): c is string => typeof c === 'string') : [],
+        items: sanitizeItems(d.items),
       };
       p.team = sanitizeTeam(d.team, p);
       // perfis antigos (inicial era o dragão): o Doutor pergunta o elemento de novo
@@ -98,7 +111,7 @@ export function newUid(): string {
 
 /** Dá um monstro novo pro jogador (nível 1). Se o time tiver vaga, ele entra. */
 export function addMonster(p: Profile, species: string): OwnedMonster {
-  const m: OwnedMonster = { uid: newUid(), species, level: 1, xp: 0 };
+  const m: OwnedMonster = { uid: newUid(), species, level: 1, xp: 0, stars: speciesById(species)?.stars ?? 1, evo: 0 };
   p.monsters.push(m);
   if (p.team.length < BATTLE.teamSize) p.team.push(m.uid);
   return m;

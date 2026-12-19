@@ -7,6 +7,7 @@
 //    Nv 1–10 libera com o tutorial; as faixas seguintes, vencendo a anterior.
 // =====================================================================
 import { BATTLE, WildSpec, wildStats } from './battle';
+import { FRAGMENT_DROP, fragmentKey } from './evolution';
 import { BEATS, ELEMENTS, ELEMENT_ORDER, Element, SPECIES, STARTERS, Species, speciesById } from './monsters';
 
 export interface Hunt {
@@ -120,20 +121,25 @@ export interface DropInfo {
   name: string;
   color: number;
   chance: string;
+  icon?: string; // textura do item
+  real?: boolean; // já cai de verdade (o resto é exemplo)
 }
 
 export function huntDrops(h: Hunt): DropInfo[] {
   if (h.tier === 0) {
     return [
-      { name: 'Ouro', color: 0xfacc15, chance: 'sempre' },
-      { name: 'Monstro novo (luta 5)', color: 0x4ade80, chance: '100%' },
-      { name: 'Monstro novo (luta 10)', color: 0x4ade80, chance: '100%' },
+      { name: 'Ouro', color: 0xfacc15, chance: 'sempre', icon: 'coin', real: true },
+      { name: 'Monstro novo (luta 5)', color: 0x4ade80, chance: '100%', real: true },
+      { name: 'Monstro novo (luta 10)', color: 0x4ade80, chance: '100%', real: true },
     ];
   }
   const el = ELEMENTS[h.element!];
   return [
-    { name: 'Ouro', color: 0xfacc15, chance: 'sempre' },
-    { name: `Fragmento de ${el.name}`, color: el.color, chance: 'comum' },
+    { name: 'Ouro', color: 0xfacc15, chance: 'sempre', icon: 'coin', real: true },
+    {
+      name: `Fragmento de ${el.name}`, color: el.color, icon: fragmentKey(h.element!), real: true,
+      chance: `${Math.round(FRAGMENT_DROP[h.tier - 1].chance * 100)}% ×${FRAGMENT_DROP[h.tier - 1].amount}`,
+    },
     { name: `Runa de ${el.name} ${'★'.repeat(h.tier)}`, color: 0xa78bfa, chance: 'rara' },
     { name: 'Pedra de evolução', color: 0x38bdf8, chance: h.tier >= 2 ? 'rara' : 'muito rara' },
     { name: 'Gema', color: 0xf472b6, chance: 'chefe' },

@@ -6,6 +6,7 @@ import { Fighter } from './Fighter';
 import { Scenery, Biome } from './Scenery';
 import { monsterSkin } from './monsterSkin';
 import { BATTLE, actionInterval, damage } from './battle';
+import { addItem, count, fragmentDrop, fragmentKey, itemName } from './evolution';
 import { Hunt, TUTORIAL, TUTORIAL_GIFT_WAVES, huntBiome, huntById, makeHuntWave, pickGift } from './hunts';
 import {
   BEATS, BaseStats, ELEMENTS, Element, OwnedMonster, Species, elementMultiplier, faceKey, fullKey, gainXp, speciesById, statsAt, xpToNext,
@@ -73,6 +74,8 @@ export class FarmScene extends Phaser.Scene {
   private waveText!: Phaser.GameObjects.Text;
   private waveDots: Phaser.GameObjects.Arc[] = [];
   private goldText!: Phaser.GameObjects.Text;
+  private fragText?: Phaser.GameObjects.Text;
+  private fragsThisRun = 0;
   private speedBtns: Phaser.GameObjects.Text[] = [];
   private autoBtn!: Phaser.GameObjects.Text;
 
@@ -82,6 +85,8 @@ export class FarmScene extends Phaser.Scene {
 
   init(data: { hunt?: string }) {
     this.hunt = (data?.hunt && huntById(data.hunt)) || TUTORIAL;
+    this.fragsThisRun = 0;
+    this.fragText = undefined;
     this.team = [];
     this.wild = [];
     this.waveDots = [];
@@ -304,6 +309,18 @@ export class FarmScene extends Phaser.Scene {
     this.profile.gold += gold;
     sfx('coin');
     this.floatText(w.fighter.x, w.fighter.headY - 30, `+${gold} ouro`, '#facc15', 12);
+    // fragmentos do elemento da hunt
+    if (this.hunt.element) {
+      const n = fragmentDrop(this.hunt.tier) * (w.boss ? 2 : 1);
+      if (n > 0) {
+        const key = fragmentKey(this.hunt.element);
+        addItem(this.profile.items, key, n);
+        this.fragsThisRun += n;
+        const icon = this.add.image(w.fighter.x - 40, w.fighter.headY - 48, key).setScale(1.6).setDepth(41);
+        this.tweens.add({ targets: icon, y: icon.y - 26, alpha: 0, duration: 900, onComplete: () => icon.destroy() });
+        this.floatText(w.fighter.x + 8, w.fighter.headY - 48, `+${n} ${itemName(key)}`, ELEMENTS[this.hunt.element].css, 11);
+      }
+    }
     for (const t of this.team) {
       if (!t.alive || !t.owned) continue;
       if (gainXp(t.owned, xp) > 0) this.levelUp(t);
@@ -487,6 +504,11 @@ export class FarmScene extends Phaser.Scene {
     this.stageText = this.add.text(24, 16, '', { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold' }).setDepth(d);
     this.biomeText = this.add.text(24, 38, '', { fontFamily: FONT, fontSize: '11px', color: '#d1d5db' }).setDepth(d);
     this.waveText = this.add.text(24, 62, '', { fontFamily: FONT, fontSize: '11px', color: '#ffffff' }).setOrigin(0, 0.5).setDepth(d);
+    if (this.hunt.element) {
+      this.add.rectangle(12, 94, 300, 24, 0x0b1220, 0.75).setOrigin(0).setStrokeStyle(1, 0xffffff, 0.12).setDepth(d);
+      this.add.image(28, 106, fragmentKey(this.hunt.element)).setScale(1.3).setDepth(d);
+      this.fragText = this.add.text(42, 106, '', { fontFamily: FONT, fontSize: '11px', color: '#ffffff' }).setOrigin(0, 0.5).setDepth(d);
+    }
     for (let i = 0; i < BATTLE.wavesPerHunt; i++) {
       this.waveDots.push(this.add.circle(128 + i * 17, 62, 5, 0x374151).setStrokeStyle(1, 0x000000).setDepth(d));
     }
@@ -562,6 +584,10 @@ export class FarmScene extends Phaser.Scene {
       dot.setFillStyle(n < this.wave ? 0x4ade80 : n === this.wave ? (boss ? 0xef4444 : 0xfacc15) : boss ? 0x7f1d1d : 0x374151);
     });
     this.goldText.setText(String(this.profile.gold));
+    if (this.fragText && this.hunt.element) {
+      const have = count(this.profile.items, fragmentKey(this.hunt.element));
+      this.fragText.setText(`Fragmentos: ${have}  (+${this.fragsThisRun} nesta hunt)`);
+    }
   }
 
   /** Cartões do time embaixo: rosto, vida, energia (ultimate) e XP. Clique = solta a ultimate. */

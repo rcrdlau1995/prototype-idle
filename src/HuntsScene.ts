@@ -157,14 +157,15 @@ export class HuntsScene extends Phaser.Scene {
 
     // drops
     d.add(this.add.text(x, y, 'Drops possíveis', { fontFamily: FONT, fontSize: '13px', color: '#e5e7eb', fontStyle: 'bold' }));
-    d.add(this.add.text(x + 136, y + 1, '(exemplos, ainda não caem)', { fontFamily: FONT, fontSize: '10px', color: '#6b7280' }));
+    d.add(this.add.text(x + 136, y + 1, 'por inimigo · cinza = exemplo, ainda não cai', { fontFamily: FONT, fontSize: '10px', color: '#6b7280' }));
     y += 22;
     huntDrops(h).forEach((drop, i) => {
       const cx = x + (i % 2) * 232;
       const cy = y + Math.floor(i / 2) * 30;
       d.add(this.add.rectangle(cx, cy, 222, 24, 0x111827).setOrigin(0).setStrokeStyle(1, 0x374151));
-      d.add(this.add.rectangle(cx + 12, cy + 12, 12, 12, drop.color).setStrokeStyle(1, 0x000000));
-      d.add(this.add.text(cx + 26, cy + 12, drop.name, { fontFamily: FONT, fontSize: '11px', color: '#ffffff' }).setOrigin(0, 0.5));
+      if (drop.icon) d.add(this.add.image(cx + 12, cy + 12, drop.icon).setScale(drop.icon === 'coin' ? 1.4 : 1.2));
+      else d.add(this.add.rectangle(cx + 12, cy + 12, 12, 12, drop.color).setStrokeStyle(1, 0x000000));
+      d.add(this.add.text(cx + 26, cy + 12, drop.name, { fontFamily: FONT, fontSize: '11px', color: drop.real ? '#ffffff' : '#6b7280' }).setOrigin(0, 0.5));
       d.add(this.add.text(cx + 214, cy + 12, drop.chance, { fontFamily: FONT, fontSize: '10px', color: '#9ca3af' }).setOrigin(1, 0.5));
     });
 

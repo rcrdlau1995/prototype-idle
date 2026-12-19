@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { FONT, H, W } from './ui';
 import { sfx, setSfxEnabled, unlockAudio } from './audio';
 import { loadSettings } from './settings';
+import { MAX_STARS, MYTHIC, addItem, craftStone, fragmentKey, stoneKey } from './evolution';
 import { Profile, addMonster, loadProfile, saveProfile, toggleTeam } from './profile';
 import { ELEMENTS, ELEMENT_ORDER, Element, SPECIES, STARTERS, fullKey, speciesById } from './monsters';
 import { MonstersScreen } from './MonstersScreen';
@@ -93,8 +94,28 @@ export class LabScene extends Phaser.Scene {
     this.buildDialog();
     this.monstersScreen = new MonstersScreen(this, {
       getMonsters: () => this.profile.monsters,
+      getItems: () => this.profile.items,
+      craftStone: (el) => {
+        const ok = craftStone(this.profile.items, el);
+        if (ok) saveProfile(this.profile);
+        return ok;
+      },
+      // debug: um de cada espécie (repete, pra testar a rolagem)
       addAll: () => {
-        for (const sp of SPECIES) if (!this.profile.monsters.some((m) => m.species === sp.id)) addMonster(this.profile, sp.id);
+        for (const sp of SPECIES) addMonster(this.profile, sp.id);
+        saveProfile(this.profile);
+      },
+      debugItems: () => {
+        for (const el of ELEMENT_ORDER) {
+          addItem(this.profile.items, fragmentKey(el), 45);
+          addItem(this.profile.items, stoneKey(el), 5);
+        }
+        addItem(this.profile.items, MYTHIC, 1);
+        saveProfile(this.profile);
+      },
+      debugStar: (uid) => {
+        const m = this.profile.monsters.find((x) => x.uid === uid);
+        if (m) m.stars = Math.min(MAX_STARS, m.stars + 1);
         saveProfile(this.profile);
       },
       teamIndex: (uid) => this.profile.team.indexOf(uid),

@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { BATTLE, actionInterval, damage } from '../src/battle';
 import { HUNTS, TUTORIAL, TUTORIAL_GIFT_WAVES, huntById, huntSpecies, huntState, makeHuntWave, pickGift, waveLevel } from '../src/hunts';
 import { BEATS, ELEMENT_ORDER, STARTERS, elementMultiplier, gainXp, speciesById, statsAt, xpToNext } from '../src/monsters';
+import {
+  FRAGMENTS_PER_STONE, MYTHIC, craftStone, evoChecks, fragmentDrop, fragmentKey, starLabel, starTier, stoneKey,
+} from '../src/evolution';
 import { sanitizeTeam, toggleTeam, Profile } from '../src/profile';
 
 const fixed = (v: number) => () => v;
@@ -40,7 +43,7 @@ describe('ritmo e XP', () => {
   });
 
   it('XP sobe de nível e guarda a sobra', () => {
-    const m = { uid: 'a', species: 'bode-chamas', level: 1, xp: 0 };
+    const m = { uid: 'a', species: 'bode-chamas', level: 1, xp: 0, stars: 3, evo: 0 };
     expect(gainXp(m, xpToNext(1) + 5)).toBe(1);
     expect(m.level).toBe(2);
     expect(m.xp).toBe(5);
@@ -114,8 +117,8 @@ describe('hunts', () => {
 
 describe('time', () => {
   const profile = (): Profile => ({
-    name: 'T', introDone: true, starter: 'bode-chamas', gold: 0, gems: 0, tutorialDone: false, tutorialGifts: 0, cleared: [], team: [],
-    monsters: ['a', 'b', 'c', 'd'].map((uid) => ({ uid, species: 'bode-chamas', level: 1, xp: 0 })),
+    name: 'T', introDone: true, starter: 'bode-chamas', gold: 0, gems: 0, tutorialDone: false, tutorialGifts: 0, cleared: [], items: {}, team: [],
+    monsters: ['a', 'b', 'c', 'd'].map((uid) => ({ uid, species: 'bode-chamas', level: 1, xp: 0, stars: 3, evo: 0 })),
   });
 
   it('limpa uids inválidos e repetidos, máximo 3, nunca vazio', () => {
@@ -133,5 +136,50 @@ describe('time', () => {
     expect(toggleTeam(p, 'd')).toBe(false); // cheio
     expect(toggleTeam(p, 'b')).toBe(true);
     expect(p.team).toEqual(['a', 'c']);
+  });
+});
+
+describe('estrelas e evolução', () => {
+  it('6 de ouro → platina → suprema, até 6 supremas', () => {
+    expect(starTier(6)).toMatchObject({ count: 6, name: 'ouro' });
+    expect(starTier(7)).toMatchObject({ count: 1, name: 'platina' });
+    expect(starTier(12)).toMatchObject({ count: 6, name: 'platina' });
+    expect(starTier(13)).toMatchObject({ count: 1, name: 'suprema' });
+    expect(starTier(99)).toMatchObject({ count: 6, name: 'suprema' });
+    expect(starLabel(12)).toBe('6★ platina');
+  });
+
+  it('30 fragmentos viram 1 pedra do elemento', () => {
+    const items = { [fragmentKey('fire')]: 65 };
+    expect(craftStone(items, 'fire')).toBe(true);
+    expect(craftStone(items, 'fire')).toBe(true);
+    expect(craftStone(items, 'fire')).toBe(false);
+    expect(items[stoneKey('fire')]).toBe(2);
+    expect(items[fragmentKey('fire')]).toBe(65 - 2 * FRAGMENTS_PER_STONE);
+  });
+
+  it('drop de fragmento: 30% de 1 na Nv 1–10, mais nas faixas altas', () => {
+    expect(fragmentDrop(1, fixed(0.29))).toBe(1);
+    expect(fragmentDrop(1, fixed(0.31))).toBe(0);
+    expect(fragmentDrop(3, fixed(0.1))).toBeGreaterThan(fragmentDrop(1, fixed(0.1)));
+  });
+
+  it('1ª evolução: 6★ ouro + 1 pedra; final: 6★ platina + 30 pedras + 1 mítica', () => {
+    const sp = speciesById('bode-chamas')!;
+    const m = { uid: 'a', species: sp.id, level: 1, xp: 0, stars: 3, evo: 0 };
+    const items = { [stoneKey('fire')]: 1 };
+    let [first, final] = evoChecks(m, sp, items);
+    expect(first.ready).toBe(false); // falta estrela
+    m.stars = 6;
+    [first, final] = evoChecks(m, sp, items);
+    expect(first.ready).toBe(true);
+    expect(final.ready).toBe(false);
+    m.evo = 1;
+    m.stars = 12;
+    items[stoneKey('fire')] = 30;
+    items[MYTHIC] = 1;
+    [first, final] = evoChecks(m, sp, items);
+    expect(first.done).toBe(true);
+    expect(final.ready).toBe(true);
   });
 });

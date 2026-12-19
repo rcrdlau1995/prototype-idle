@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { createAllTextures } from './art';
 import { createLabTextures } from './art/lab';
+import { createEvoTextures } from './art/evo';
 import { DK_FILES } from './art/darkDragon';
 import { MONSTER_FILES } from './monsters';
 import { FONT, H, W } from './ui';
@@ -56,6 +57,7 @@ export class BootScene extends Phaser.Scene {
   create() {
     createAllTextures(this);
     createLabTextures(this);
+    createEvoTextures(this);
     // artes dos monstros são ilustrações: suavizar ao reduzir (o jogo usa pixelArt no resto)
     for (const [key] of MONSTER_FILES) if (this.textures.exists(key)) this.textures.get(key).setFilter(Phaser.Textures.FilterMode.LINEAR);
     const wait = Math.max(0, BOOT_MIN_MS - (performance.now() - this.startedAt));

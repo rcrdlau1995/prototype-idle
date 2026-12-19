@@ -173,6 +173,8 @@ export interface OwnedMonster {
   species: string;
   level: number;
   xp: number; // XP dentro do nível atual
+  stars: number; // 1..18: 1–6 ouro, 7–12 platina, 13–18 suprema (src/evolution.ts)
+  evo: number; // forma: 0 = 1ª, 1 = 2ª, 2 = final
 }
 
 /** XP pra passar do nível atual pro próximo. */
